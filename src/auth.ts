@@ -3,6 +3,10 @@ import { GenerateToken, Delay } from "./helpers"
 import { Env } from "./interfaces"
 import { version } from "./variables"
 
+function panelSessionCookie(token: string): string {
+  return `souran_panel=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=3600`
+}
+
 export async function GetLogin(request: Request, env: Env): Promise<Response> {
   const url: URL = new URL(request.url)
   let htmlMessage = ""
@@ -45,7 +49,7 @@ export async function GetLogin(request: Request, env: Env): Promise<Response> {
   `
 
   return new Response(htmlContent, {
-    headers: {"Content-Type": "text/html"},
+    headers: {"Content-Type": "text/html", "Cache-Control": "no-store"},
   })
 }
 
@@ -62,7 +66,14 @@ export async function PostLogin(request: Request, env: Env): Promise<Response> {
   if (match) {
     const token: string = GenerateToken(24)
     await env.settings.put("Token", token)
-    return Response.redirect(`${url.protocol}//${url.hostname}${url.port != "443" ? ":" + url.port : ""}/?token=${token}`, 302)
+    return new Response(null, {
+      status: 303,
+      headers: {
+        "Location": `${url.origin}/`,
+        "Set-Cookie": panelSessionCookie(token),
+        "Cache-Control": "no-store",
+      },
+    })
   }
 
   return Response.redirect(`${url.protocol}//${url.hostname}${url.port != "443" ? ":" + url.port : ""}/login?message=error`, 302)
