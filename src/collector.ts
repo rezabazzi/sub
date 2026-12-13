@@ -178,9 +178,8 @@ export async function GetConfigList(url: URL, env: Env): Promise<Array<Config>> 
     }
     if (includeMergedConfigs) {
       let myMergedConfigs: Array<any> = myValidConfigs.map((cnf: any) => MixConfig(cnf, url, address, "my"))
-      console.log(myValidConfigs, myMergedConfigs)
+      // Never log private proxy configurations or credentials to Worker logs.
       myMergedConfigs = myMergedConfigs.filter((cnf: any) => cnf?.merged && cnf?.remarks)
-      console.log(myValidConfigs, myMergedConfigs)
       finalConfigList = finalConfigList.concat(myMergedConfigs)
     }
   }

@@ -3,13 +3,23 @@ import { GenerateToken } from "./helpers"
 import { version, defaultProtocols, proxiesUri } from "./variables"
 import { Env } from "./interfaces"
 
+function getPanelSession(request: Request): string {
+  const cookieHeader = request.headers.get("Cookie") || ""
+  const cookie = cookieHeader.split(";").map(part => part.trim()).find(part => part.startsWith("souran_panel="))
+  return cookie ? decodeURIComponent(cookie.slice("souran_panel=".length)) : ""
+}
+
+function clearPanelSessionCookie(): string {
+  return "souran_panel=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0"
+}
+
 export async function GetPanel(request: Request, env: Env): Promise<Response> {
   const url: URL = new URL(request.url)
   try {
     const hash: string | null = await env.settings.get("Password")
     const token: string | null = await env.settings.get("Token")
 
-    if (hash && url.searchParams.get("token") != token) {
+    if (hash && (!token || getPanelSession(request) !== token)) {
       return Response.redirect(`${url.origin}/login`, 302)
     }
 
@@ -61,18 +71,22 @@ export async function GetPanel(request: Request, env: Env): Promise<Response> {
         <label for="configs" class="form-label fw-bold"> Security&nbsp;</label>
       </div>
       <div class="mb-3 p-3 border rounded">
+        <label for="setup-key" class="form-label fw-bold">Initial setup key / کلید راه‌اندازی اولیه</label>
+        <input type="password" name="setup_key" class="form-control" id="setup-key" autocomplete="off" required/>
+        <div class="form-text">Configure the PANEL_SETUP_KEY Worker secret before first-time setup. Remove that Worker secret after the password has been set.</div>
+        <p></p>
         <label for="password" class="form-label fw-bold">
-          Enter password, if you want to protect panel / در صورتی که میخواهید از پنل محافظت کنید، یک کلمه‌ی عبور وارد کنید:
+          Set a strong panel password / یک کلمه عبور قوی برای پنل انتخاب کنید:
         </label>
-        <input type="password" name="password" class="form-control" id="password" minlength="6"/>
+        <input type="password" name="password" class="form-control" id="password" minlength="12" autocomplete="new-password" required/>
         <div class="form-text">
-          Minimum 6 chars / حداقل ۶ کاراکتر وارد کنید.
+          Minimum 12 characters / حداقل ۱۲ نویسه.
         </div>
         <p></p>
         <label for="password-confirmation" class="form-label fw-bold">
           Confirm your password / کلمه عبور را مجددا وارد کنید:
         </label>
-        <input type="password" name="password_confirmation" class="form-control" id="password-confirmation" minlength="6"/>
+        <input type="password" name="password_confirmation" class="form-control" id="password-confirmation" minlength="12" autocomplete="new-password" required/>
       </div>
       `
     }
@@ -575,7 +589,7 @@ export async function GetPanel(request: Request, env: Env): Promise<Response> {
       `
 
       return new Response(htmlContent, {
-        headers: {"Content-Type": "text/html"},
+        headers: {"Content-Type": "text/html", "Cache-Control": "no-store"},
       })
     } else {
       throw e
@@ -586,23 +600,35 @@ export async function GetPanel(request: Request, env: Env): Promise<Response> {
 export async function PostPanel(request: Request, env: Env): Promise<Response> {
   const url: URL = new URL(request.url)
   let token: string | null = await env.settings.get("Token")
+  let setCookie = ""
   try {
     const formData = await request.formData()
 
     let hashedPassword: string | null = await env.settings.get("Password")
 
-    if (hashedPassword && url.searchParams.get("token") != token) {
+    if (hashedPassword && (!token || getPanelSession(request) !== token)) {
       return Response.redirect(`${url.origin}/login`, 302)
+    }
+
+    if (!hashedPassword) {
+      const setupKey = formData.get("setup_key")?.toString() || ""
+      const password = formData.get("password")?.toString() || ""
+      if (!env.PANEL_SETUP_KEY || setupKey !== env.PANEL_SETUP_KEY) {
+        return new Response("Initial setup is disabled or the setup key is invalid.", { status: 403, headers: { "Cache-Control": "no-store" } })
+      }
+      if (!formData.get("save") || password.length < 12 || password !== formData.get("password_confirmation")) {
+        return new Response("A matching panel password of at least 12 characters is required.", { status: 400, headers: { "Cache-Control": "no-store" } })
+      }
     }
 
     if (formData.get("reset_password")) {
       await env.settings.delete("Password")
       await env.settings.delete("Token")
-      return Response.redirect(`${url.origin}?message=success`, 302)
+      return new Response(null, { status: 303, headers: { "Location": `${url.origin}/?message=success`, "Set-Cookie": clearPanelSessionCookie(), "Cache-Control": "no-store" } })
     } else if (formData.get("save")) {
       const password: string = formData.get("password")?.toString() || ""
       if (password) {
-        if (password.length < 6 || password !== formData.get("password_confirmation")) {
+        if (password.length < 12 || password !== formData.get("password_confirmation")) {
           return Response.redirect(`${url.origin}?message=invalid-password`, 302)
         }
         hashedPassword = await bcrypt.hash(password, 10);
@@ -610,6 +636,7 @@ export async function PostPanel(request: Request, env: Env): Promise<Response> {
         token = GenerateToken(24)
         await env.settings.put("Password", hashedPassword)
         await env.settings.put("Token", token)
+        setCookie = `souran_panel=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=3600`
       }
       let maxConfigs = parseInt(formData.get("max")?.toString() || "200")
       if (maxConfigs < 50) {
@@ -646,8 +673,10 @@ export async function PostPanel(request: Request, env: Env): Promise<Response> {
       await env.settings.delete("EnableFragments")
     }
 
-    return Response.redirect(`${url.origin}?message=success${token ? "&token=" + token : ""}`, 302)
+    const headers = new Headers({ "Location": `${url.origin}/?message=success`, "Cache-Control": "no-store" })
+    if (setCookie) headers.set("Set-Cookie", setCookie)
+    return new Response(null, { status: 303, headers })
   } catch (e) {
-    return Response.redirect(`${url.origin}?message=error${token ? "&token=" + token : ""}`, 302)
+    return new Response(null, { status: 303, headers: { "Location": `${url.origin}/?message=error`, "Cache-Control": "no-store" } })
   }
 }

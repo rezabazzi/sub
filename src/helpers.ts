@@ -93,11 +93,12 @@ export function AddNumberToConfigs(configList: Array<Config>, start: number): Ar
 }
 
 export function GenerateToken(length: number = 32): string {
-  const buffer: Uint8Array = new Uint8Array(length)
-  for (let i = 0; i < length; i++) {
-    buffer[i] = Math.floor(Math.random() * 256)
+  if (!Number.isInteger(length) || length < 16 || length > 128) {
+    throw new Error("Token length must be an integer between 16 and 128 bytes")
   }
-  return Array.from(buffer).map(byte => byte.toString(16).padStart(2, '0')).join('')
+  const buffer = new Uint8Array(length)
+  crypto.getRandomValues(buffer)
+  return Array.from(buffer, byte => byte.toString(16).padStart(2, "0")).join("")
 }
 
 export function Delay(ms: number): Promise<void> {

@@ -108,4 +108,5 @@ export interface WSHeaders {
 
 export interface Env {
   settings: KVNamespace
+  PANEL_SETUP_KEY?: string
 }

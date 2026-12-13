@@ -12,7 +12,11 @@ To be completed...
  2. Open CloudFlare and create KV namespace with name `settings` then copy the ID
  3. Go to this forked repo and set secrets with name `KV_NAME` and fill with KV settings ID
  4. Edit this `README.md` file, then find and replace this button url bellow with yours `https://github.com/USER/REPO_NAME` then save it.
- 4. then press `Deploy With Workers` and follow the instruction
+ 5. Before first use, configure a strong temporary setup secret with `npx wrangler secret put PANEL_SETUP_KEY` (or add it in the Cloudflare Worker dashboard). Generate it locally; do not commit it.
+ 6. Deploy the Worker and open its root URL. Set a panel password of at least 12 characters using the setup key.
+ 7. Immediately remove the `PANEL_SETUP_KEY` Worker secret after successful initialization. If you later need to reset the panel password, temporarily configure a new setup secret, reset/reinitialize, and remove it again.
+ 8. The panel session is stored in an HttpOnly, Secure, SameSite cookie; authentication tokens are no longer placed in URLs.
+ 9. then press `Deploy With Workers` and follow the instruction
 
 [![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/vfarid/v2ray-worker)
 
