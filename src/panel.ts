@@ -71,18 +71,22 @@ export async function GetPanel(request: Request, env: Env): Promise<Response> {
         <label for="configs" class="form-label fw-bold"> Security&nbsp;</label>
       </div>
       <div class="mb-3 p-3 border rounded">
+        <label for="setup-key" class="form-label fw-bold">Initial setup key / کلید راه‌اندازی اولیه</label>
+        <input type="password" name="setup_key" class="form-control" id="setup-key" autocomplete="off" required/>
+        <div class="form-text">Configure the PANEL_SETUP_KEY Worker secret before first-time setup. Remove that Worker secret after the password has been set.</div>
+        <p></p>
         <label for="password" class="form-label fw-bold">
-          Enter password, if you want to protect panel / در صورتی که میخواهید از پنل محافظت کنید، یک کلمه‌ی عبور وارد کنید:
+          Set a strong panel password / یک کلمه عبور قوی برای پنل انتخاب کنید:
         </label>
-        <input type="password" name="password" class="form-control" id="password" minlength="6"/>
+        <input type="password" name="password" class="form-control" id="password" minlength="12" autocomplete="new-password" required/>
         <div class="form-text">
-          Minimum 6 chars / حداقل ۶ کاراکتر وارد کنید.
+          Minimum 12 characters / حداقل ۱۲ نویسه.
         </div>
         <p></p>
         <label for="password-confirmation" class="form-label fw-bold">
           Confirm your password / کلمه عبور را مجددا وارد کنید:
         </label>
-        <input type="password" name="password_confirmation" class="form-control" id="password-confirmation" minlength="12" required/>
+        <input type="password" name="password_confirmation" class="form-control" id="password-confirmation" minlength="12" autocomplete="new-password" required/>
       </div>
       `
     }
